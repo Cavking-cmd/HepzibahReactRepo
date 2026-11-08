@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { ChevronDown, ChevronRight, FileDown, FolderTree, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, FileDown, FolderTree, Merge, Pencil, Plus, PlusSquare, Search, Trash2 } from "lucide-react";
 import { downloadTablePdf } from "@/lib/pdf";
 import { SubCategorySelect, selectClass } from "@/components/sections/inventory/SubCategorySelect";
 import { CategoryManagerDialog } from "@/components/sections/inventory/CategoryManagerDialog";
@@ -78,6 +78,18 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<InventoryItemDto | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
+
+  // Add to / take off an existing record's count.
+  const [adjustTarget, setAdjustTarget] = useState<InventoryItemDto | null>(null);
+  const [adjustMode, setAdjustMode] = useState<"add" | "remove">("add");
+  const [adjustAmount, setAdjustAmount] = useState("1");
+  const [adjustReason, setAdjustReason] = useState("");
+  const [adjusting, setAdjusting] = useState(false);
+
+  // Merge duplicate records into one.
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeKeep, setMergeKeep] = useState("");
+  const [merging, setMerging] = useState(false);
 
   const loadCategories = useCallback(async () => {
     setCategories(await apiList<InventoryCategoryDto>("/api/InventoryCategories?includeInactive=true"));
@@ -184,6 +196,76 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
       toast.error(result.body?.message ?? "Failed to delete item.");
     }
   }
+
+  function openAdjust(item: InventoryItemDto, mode: "add" | "remove" = "add", amount = "1", reason = "") {
+    setAdjustTarget(item);
+    setAdjustMode(mode);
+    setAdjustAmount(amount);
+    setAdjustReason(reason);
+  }
+
+  const adjustBy = Math.max(0, Math.floor(Number(adjustAmount) || 0));
+  const adjustAfter = adjustTarget ? adjustTarget.quantity + (adjustMode === "add" ? adjustBy : -adjustBy) : 0;
+
+  async function submitAdjust() {
+    if (!adjustTarget || adjustBy === 0) return;
+    if (adjustAfter < 0) {
+      toast.error(`Only ${adjustTarget.quantity} on record.`);
+      return;
+    }
+    setAdjusting(true);
+    const result = await apiRequest("POST", `/api/InventoryItem/${adjustTarget.id}/adjust`, {
+      change: adjustMode === "add" ? adjustBy : -adjustBy,
+      reason: adjustReason.trim() || null,
+    });
+    setAdjusting(false);
+    if (!result.ok) {
+      toast.error(result.body?.message ?? "The count could not be changed.");
+      return;
+    }
+    toast.success(result.body?.message ?? "Count updated.");
+    setAdjustTarget(null);
+    refresh();
+  }
+
+  const selectedItems = items.filter((i) => selected.has(i.id));
+  const mergeTotal = selectedItems.reduce((n, i) => n + i.quantity, 0);
+
+  function openMerge() {
+    // Default to keeping the record with the most units.
+    const keep = [...selectedItems].sort((a, b) => b.quantity - a.quantity)[0];
+    setMergeKeep(keep?.id ?? "");
+    setMergeOpen(true);
+  }
+
+  async function submitMerge() {
+    if (!mergeKeep || selectedItems.length < 2) return;
+    setMerging(true);
+    const result = await apiRequest("POST", "/api/InventoryItem/merge", {
+      keepId: mergeKeep,
+      mergeIds: selectedItems.map((i) => i.id).filter((id) => id !== mergeKeep),
+    });
+    setMerging(false);
+    if (!result.ok) {
+      toast.error(result.body?.message ?? "The records could not be merged.");
+      return;
+    }
+    toast.success(result.body?.message ?? "Records merged.");
+    setMergeOpen(false);
+    setSelected(new Set());
+    refresh();
+    void loadCategories();
+  }
+
+  // When adding a new item, spot one with the same name already filed in that sub-category.
+  const duplicateOfNew =
+    !editing && form.subCategoryId && form.itemName.trim()
+      ? items.find(
+          (i) =>
+            i.subCategoryId === form.subCategoryId &&
+            i.itemName.trim().toLowerCase() === form.itemName.trim().toLowerCase(),
+        )
+      : undefined;
 
   async function moveSelected() {
     if (!moveTarget || selected.size === 0) return;
@@ -346,9 +428,18 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
               </optgroup>
             ))}
           </select>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => void moveSelected()} disabled={!moveTarget}>
               Move
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={openMerge}
+              disabled={selected.size < 2}
+              title={selected.size < 2 ? "Select two or more records of the same thing to merge them." : undefined}
+            >
+              <Merge className="h-4 w-4" /> Merge into one
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
               Clear
@@ -480,6 +571,15 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
                                         {canWrite && (
                                           <TableCell className="text-right">
                                             <div className="flex justify-end gap-1">
+                                              <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                onClick={() => openAdjust(item)}
+                                                title="Add to or take off the count"
+                                                aria-label={`Change count of ${item.itemName}`}
+                                              >
+                                                <PlusSquare className="h-3.5 w-3.5" />
+                                              </Button>
                                               <Button variant="ghost" size="icon-sm" onClick={() => openEdit(item)} aria-label={`Edit ${item.itemName}`}>
                                                 <Pencil className="h-3.5 w-3.5" />
                                               </Button>
@@ -536,8 +636,27 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
             )}
             <div className="space-y-1.5">
               <Label htmlFor="itemName">Item Name</Label>
-              <Input id="itemName" required value={form.itemName} onChange={(e) => setForm({ ...form, itemName: e.target.value })} placeholder="e.g. Stackable chair (blue)" />
+              <Input id="itemName" required value={form.itemName} onChange={(e) => setForm({ ...form, itemName: e.target.value })} placeholder="e.g. Children's chair, Auditorium chair" />
             </div>
+            {duplicateOfNew && (
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                <p>
+                  "{duplicateOfNew.itemName}" is already in this sub-category with <strong>{count(duplicateOfNew.quantity)}</strong> on
+                  record ({duplicateOfNew.location}). Add these to its count instead of creating a second record?
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => {
+                    setOpen(false);
+                    openAdjust(duplicateOfNew, "add", form.quantity || "1", "New purchase");
+                  }}
+                >
+                  <PlusSquare className="h-4 w-4" /> Add {form.quantity || 1} to existing count
+                </Button>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="description">Description</Label>
               <Input id="description" required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
@@ -603,6 +722,92 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!adjustTarget} onOpenChange={(o) => !o && !adjusting && setAdjustTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change count</DialogTitle>
+          </DialogHeader>
+          {adjustTarget && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {adjustTarget.itemName} · {adjustTarget.subCategory ?? adjustTarget.category} · {adjustTarget.location}
+              </p>
+              <div className="flex gap-1 rounded-lg border p-1">
+                <Button type="button" size="sm" className="flex-1" variant={adjustMode === "add" ? "default" : "ghost"} onClick={() => setAdjustMode("add")}>
+                  Add units
+                </Button>
+                <Button type="button" size="sm" className="flex-1" variant={adjustMode === "remove" ? "default" : "ghost"} onClick={() => setAdjustMode("remove")}>
+                  Take off units
+                </Button>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="adjust-amount">How many?</Label>
+                <Input id="adjust-amount" type="number" min={1} value={adjustAmount} onChange={(e) => setAdjustAmount(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="adjust-reason">Reason (optional)</Label>
+                <Input
+                  id="adjust-reason"
+                  value={adjustReason}
+                  onChange={(e) => setAdjustReason(e.target.value)}
+                  placeholder={adjustMode === "add" ? "e.g. New purchase, donated" : "e.g. Broken and thrown away, moved to another branch"}
+                />
+              </div>
+              <p className={`text-sm ${adjustAfter < 0 ? "text-destructive" : ""}`}>
+                {count(adjustTarget.quantity)} → <strong>{count(Math.max(adjustAfter, 0))}</strong>
+                {adjustAfter < 0 && ` (only ${count(adjustTarget.quantity)} on record)`}
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAdjustTarget(null)} disabled={adjusting}>
+              Cancel
+            </Button>
+            <Button onClick={() => void submitAdjust()} disabled={adjusting || adjustBy === 0 || adjustAfter < 0}>
+              {adjusting ? "Saving…" : "Save Count"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={mergeOpen} onOpenChange={(o) => !merging && setMergeOpen(o)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Merge {selectedItems.length} records into one</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Use this for duplicates of the same thing (e.g. "Speaker" and "Speakers"). Choose the record to keep; its name,
+            location and details stay, and its count becomes <strong>{count(mergeTotal)}</strong>. The others are removed.
+          </p>
+          <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+            {selectedItems.map((item) => (
+              <label key={item.id} className="flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm hover:bg-muted/40">
+                <input type="radio" name="merge-keep" className="mt-1" checked={mergeKeep === item.id} onChange={() => setMergeKeep(item.id)} />
+                <span>
+                  <span className="font-medium">{item.itemName}</span> · {count(item.quantity)}
+                  <span className="block text-xs text-muted-foreground">
+                    {item.subCategory ? `${item.category} → ${item.subCategory}` : `${item.category} (not sorted)`} · {item.location} ·{" "}
+                    {ITEM_CONDITION_NAMES[item.condition]}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Only merge records that are the same item. Keep separate records when they're in different places or conditions, e.g.
+            "Auditorium chairs" and "Pastor's office chair": they still add up under Chairs.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMergeOpen(false)} disabled={merging}>
+              Cancel
+            </Button>
+            <Button onClick={() => void submitMerge()} disabled={merging || !mergeKeep}>
+              {merging ? "Merging…" : `Merge into one (${count(mergeTotal)})`}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

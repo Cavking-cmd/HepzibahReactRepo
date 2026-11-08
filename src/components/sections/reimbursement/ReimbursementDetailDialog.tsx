@@ -88,9 +88,6 @@ function ItemCheck({ item }: { item: ReimbursementItemDto }) {
       {item.verificationStatus === VERIFICATION.Pending && (
         <p className="text-amber-700 dark:text-amber-300">Waiting for the Inventory Officer to verify</p>
       )}
-      {item.verificationStatus === VERIFICATION.NotRequired && (
-        <p className="text-muted-foreground">Sent to the Inventory Officer when submitted</p>
-      )}
     </div>
   );
 }

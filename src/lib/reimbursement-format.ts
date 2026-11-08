@@ -11,7 +11,7 @@ export interface ReimbursementLine {
   hst: string;
   /** Optional. Only for items that already have a serial number printed on them. */
   serialNumber: string;
-  /** "" until chosen. Physical items go to the Inventory Officer to verify. */
+  /** "" until chosen. */
   itemType: LineItemType;
 }
 
@@ -160,7 +160,7 @@ export function nextStepText(status: number): string {
       return "Draft. Submit it when your receipts are attached.";
     case 1:
     case 2:
-      return "Submitted and awaiting review by the Accounts team. Physical items are also checked by the Inventory Officer.";
+      return "Submitted and awaiting review by the Accounts team.";
     case 7:
       return "Passed accounts review. Waiting for final approval. Not approved or paid yet.";
     case 3:

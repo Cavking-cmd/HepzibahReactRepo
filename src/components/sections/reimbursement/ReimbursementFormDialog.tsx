@@ -64,7 +64,7 @@ function ItemTypeFields({
         }}
       >
         <option value="">Physical item or service?</option>
-        <option value="physical">Physical item (goes to inventory)</option>
+        <option value="physical">Physical item (equipment, furniture, supplies...)</option>
         <option value="service">Service (labour, rental, food, subscription...)</option>
       </select>
       {line.itemType === "physical" && (
@@ -76,7 +76,7 @@ function ItemTypeFields({
             maxLength={100}
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Fill in only if the item already has a serial number on it. The Inventory Officer will be asked to verify this item.
+            Fill in only if the item already has a serial number on it.
           </p>
         </div>
       )}

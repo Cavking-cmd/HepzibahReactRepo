@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { apiRequest, SERVICE_TYPE_NAMES, type ServiceDto } from "@/lib/api";
 import { useCrudList } from "@/hooks/useCrudList";
 import { usePagination } from "@/hooks/usePagination";
+import { compareServiceDates, monthLabel, shortDate, startsNewMonth, weekdayOf } from "@/lib/service-dates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,7 +68,9 @@ function dayFromDate(dateStr: string): string {
 }
 
 export function ServicesSection({ canWrite }: ServicesSectionProps) {
-  const { items, loading, refresh } = useCrudList<ServiceDto>("/api/Service");
+  const { items: rawItems, loading, refresh } = useCrudList<ServiceDto>("/api/Service");
+  // Newest first, same order as the Attendance list.
+  const items = useMemo(() => [...rawItems].sort(compareServiceDates), [rawItems]);
   const { pageItems, page, pageSize, totalPages, changePage, changePageSize } =
     usePagination(items);
   const [open, setOpen] = useState(false);
@@ -182,10 +185,18 @@ export function ServicesSection({ canWrite }: ServicesSectionProps) {
                   </TableCell>
                 </TableRow>
               )}
-              {pageItems.map((service) => (
-                <TableRow key={service.id}>
-                  <TableCell>{service.date.slice(0, 10)}</TableCell>
-                  <TableCell>{service.day}</TableCell>
+              {pageItems.map((service, index) => (
+                <Fragment key={service.id}>
+                {startsNewMonth(pageItems, index) && (
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableCell colSpan={canWrite ? 6 : 5} className="py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {monthLabel(service.date)}
+                    </TableCell>
+                  </TableRow>
+                )}
+                <TableRow>
+                  <TableCell className="whitespace-nowrap">{shortDate(service.date)}</TableCell>
+                  <TableCell>{weekdayOf(service.date) || service.day}</TableCell>
                   <TableCell>
                     {SERVICE_TYPE_NAMES[service.serviceType] ??
                       service.serviceType}
@@ -218,6 +229,7 @@ export function ServicesSection({ canWrite }: ServicesSectionProps) {
                     </TableCell>
                   )}
                 </TableRow>
+                </Fragment>
               ))}
             </TableBody>
           </Table>

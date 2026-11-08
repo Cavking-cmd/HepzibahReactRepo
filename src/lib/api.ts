@@ -223,14 +223,40 @@ export interface InventoryItemDto {
   itemName: string;
   description: string;
   serialNumber: string | null;
+  /** Category name (or the old typed text for items not sorted yet). */
   category: string;
+  categoryId: string | null;
+  subCategoryId: string | null;
+  subCategory: string | null;
+  /** Number of units this record covers. */
   quantity: number;
   location: string;
   condition: number;
   purchaseDate: string;
+  /** Value of one unit. */
   value: number;
   custodian: string;
   lastVerifiedDate: string | null;
+}
+
+export interface InventorySubCategoryDto {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  /** Inventory records filed here (not units). */
+  itemCount: number;
+}
+
+export interface InventoryCategoryDto {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  subCategories: InventorySubCategoryDto[];
 }
 
 export type CreateServiceRequest = Omit<ServiceDto, "id" | "preacherNeedsLink">;
@@ -253,7 +279,7 @@ export type UpdateFellowshipAttendanceRequest = CreateFellowshipAttendanceReques
 
 export type CreateInventoryItemRequest = Pick<
   InventoryItemDto,
-  "itemName" | "description" | "serialNumber" | "category" | "quantity" | "location" | "condition" | "purchaseDate" | "value" | "custodian" | "lastVerifiedDate"
+  "itemName" | "description" | "serialNumber" | "subCategoryId" | "quantity" | "location" | "condition" | "purchaseDate" | "value" | "custodian" | "lastVerifiedDate"
 >;
 export type UpdateInventoryItemRequest = CreateInventoryItemRequest & { id: string };
 

@@ -5,6 +5,7 @@ import {
   apiRequest,
   ITEM_CONDITION_NAMES,
   VERIFICATION,
+  type InventoryCategoryDto,
   type InventoryVerificationItemDto,
 } from "@/lib/api";
 import { downloadReceipt, formatDay, formatMoney } from "@/lib/reimbursements";
@@ -16,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CheckCircle2, PackageCheck, PackageX, Paperclip } from "lucide-react";
+import { SubCategorySelect } from "@/components/sections/inventory/SubCategorySelect";
 
 const fieldClass =
   "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
@@ -26,7 +28,7 @@ interface InventoryForm {
   itemName: string;
   description: string;
   serialNumber: string;
-  category: string;
+  subCategoryId: string;
   quantity: string;
   location: string;
   condition: string;
@@ -41,7 +43,7 @@ function formFor(item: InventoryVerificationItemDto): InventoryForm {
     itemName: item.itemName,
     description: `Purchased through reimbursement ${item.requestNumber} (${item.department}).`,
     serialNumber: item.serialNumber ?? "",
-    category: "",
+    subCategoryId: "",
     quantity: "1",
     location: "",
     condition: "0",
@@ -67,6 +69,7 @@ function statusBadge(status: number) {
 export function InventoryVerificationSection() {
   const [view, setView] = useState<"pending" | "all">("pending");
   const [items, setItems] = useState<InventoryVerificationItemDto[]>([]);
+  const [categories, setCategories] = useState<InventoryCategoryDto[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [verifyTarget, setVerifyTarget] = useState<InventoryVerificationItemDto | null>(null);
@@ -90,6 +93,10 @@ export function InventoryVerificationSection() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    void apiList<InventoryCategoryDto>("/api/InventoryCategories").then(setCategories);
+  }, []);
+
   function startVerify(item: InventoryVerificationItemDto) {
     setVerifyTarget(item);
     setStep("confirm");
@@ -109,11 +116,11 @@ export function InventoryVerificationSection() {
 
     const required: [string, string][] = [
       [form.itemName, "Item name"],
-      [form.category, "Category"],
       [form.location, "Location"],
       [form.custodian, "Custodian"],
       [form.description, "Description"],
     ];
+    if (!form.subCategoryId) return setError("Choose the category and sub-category to file it under, e.g. Furniture → Chairs.");
     const missing = required.find(([value]) => !value.trim());
     if (missing) return setError(`${missing[1]} is required.`);
     if (!(Number(form.quantity) >= 1)) return setError("Quantity must be at least 1.");
@@ -124,7 +131,7 @@ export function InventoryVerificationSection() {
       itemName: form.itemName.trim(),
       description: form.description.trim(),
       serialNumber: form.serialNumber.trim() || null,
-      category: form.category.trim(),
+      subCategoryId: form.subCategoryId,
       quantity: Math.floor(Number(form.quantity)),
       location: form.location.trim(),
       condition: Number(form.condition),
@@ -167,6 +174,16 @@ export function InventoryVerificationSection() {
   }
 
   const set = (patch: Partial<InventoryForm>) => setForm((prev) => (prev ? { ...prev, ...patch } : prev));
+
+  // Value is per unit. While it still equals the receipt total split over the old quantity,
+  // re-split it when the quantity changes (e.g. 10 chairs for $500 → $50 each).
+  function changeQuantity(quantity: string) {
+    if (!form || !verifyTarget) return;
+    const perUnit = (qty: number) => Math.round((verifyTarget.total / Math.max(1, qty)) * 100) / 100;
+    const untouched = Number(form.value) === perUnit(Number(form.quantity) || 1);
+    const next = Number(quantity);
+    set(untouched && next >= 1 ? { quantity, value: String(perUnit(next)) } : { quantity });
+  }
 
   return (
     <div className="space-y-4">
@@ -311,15 +328,17 @@ export function InventoryVerificationSection() {
                     placeholder="Only if the item already has one"
                   />
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="v-category">Category *</Label>
-                    <Input id="v-category" value={form.category} onChange={(e) => set({ category: e.target.value })} placeholder="e.g. Media equipment" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="v-qty">Quantity *</Label>
-                    <Input id="v-qty" type="number" min={1} value={form.quantity} onChange={(e) => set({ quantity: e.target.value })} />
-                  </div>
+                <SubCategorySelect
+                  key={verifyTarget.itemId}
+                  categories={categories}
+                  value={form.subCategoryId}
+                  onChange={(subCategoryId) => set({ subCategoryId })}
+                  idPrefix="v"
+                  invalid={!!error && !form.subCategoryId}
+                />
+                <div className="space-y-1.5">
+                  <Label htmlFor="v-qty">Quantity *</Label>
+                  <Input id="v-qty" type="number" min={1} value={form.quantity} onChange={(e) => changeQuantity(e.target.value)} />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -343,7 +362,7 @@ export function InventoryVerificationSection() {
                     <Input id="v-date" type="date" value={form.purchaseDate} onChange={(e) => set({ purchaseDate: e.target.value })} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="v-value">Value (CAD)</Label>
+                    <Label htmlFor="v-value">Value per unit (CAD)</Label>
                     <Input id="v-value" type="number" min={0} step="0.01" value={form.value} onChange={(e) => set({ value: e.target.value })} />
                   </div>
                 </div>

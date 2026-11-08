@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { apiRequest, SERVICE_TYPE_NAMES, type AttendanceDto, type ServiceDto } from "@/lib/api";
 import { useCrudList } from "@/hooks/useCrudList";
@@ -33,6 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { TablePagination } from "@/components/TablePagination";
 import { Plus, Pencil, Trash2, Check, Lock } from "lucide-react";
+import { compareServiceDates, monthLabel, shortDate, startsNewMonth, weekdayOf } from "@/lib/service-dates";
 
 interface AttendanceSectionProps {
   canWrite: boolean;
@@ -50,31 +51,24 @@ const emptyForm = {
   onlineAttendance: "0",
 };
 
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-function formatServiceDate(dateStr: string): string {
-  const [y, m, d] = dateStr.slice(0, 10).split("-").map(Number);
-  if (!y || !m || !d) return dateStr.slice(0, 10);
-  return `${d} ${MONTH_NAMES[m - 1]}`;
-}
-
 export function AttendanceSection({ canWrite, canApprove }: AttendanceSectionProps) {
   const { items, loading, refresh } = useCrudList<AttendanceDto>("/api/Attendance");
-  const { items: services } = useCrudList<ServiceDto>("/api/Service");
-  const { pageItems, page, pageSize, totalPages, changePage, changePageSize } = usePagination(items);
+  const { items: rawServices } = useCrudList<ServiceDto>("/api/Service");
+
+  // Newest service first, so each week's records sit together in date order.
+  const services = useMemo(() => [...rawServices].sort(compareServiceDates), [rawServices]);
+  const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
+  const rows = useMemo(
+    () =>
+      items
+        .map((record) => {
+          const service = serviceById.get(record.serviceId);
+          return { record, service, date: service?.date ?? "", serviceType: service?.serviceType ?? 99 };
+        })
+        .sort(compareServiceDates),
+    [items, serviceById],
+  );
+  const { pageItems, page, pageSize, totalPages, changePage, changePageSize } = usePagination(rows);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<AttendanceDto | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -90,10 +84,10 @@ export function AttendanceSection({ canWrite, canApprove }: AttendanceSectionPro
   );
 
   function serviceLabel(id: string) {
-    const s = services.find((x) => x.id === id);
+    const s = serviceById.get(id);
     if (!s) return "Deleted service";
     const type = SERVICE_TYPE_NAMES[s.serviceType] ?? s.serviceType;
-    return `${formatServiceDate(s.date)} - ${type}`;
+    return `${weekdayOf(s.date)} ${shortDate(s.date)} - ${type}`;
   }
 
   function openCreate() {
@@ -206,6 +200,8 @@ export function AttendanceSection({ canWrite, canApprove }: AttendanceSectionPro
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Day</TableHead>
                 <TableHead>Service</TableHead>
                 <TableHead>Men</TableHead>
                 <TableHead>Women</TableHead>
@@ -222,14 +218,24 @@ export function AttendanceSection({ canWrite, canApprove }: AttendanceSectionPro
             <TableBody>
               {items.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={showActionsCol ? 11 : 10} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={showActionsCol ? 13 : 12} className="text-center text-muted-foreground py-8">
                     No attendance records yet.
                   </TableCell>
                 </TableRow>
               )}
-              {pageItems.map((record) => (
-                <TableRow key={record.id}>
-                  <TableCell>{serviceLabel(record.serviceId)}</TableCell>
+              {pageItems.map(({ record, service }, index) => (
+                <Fragment key={record.id}>
+                {startsNewMonth(pageItems, index) && (
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableCell colSpan={showActionsCol ? 13 : 12} className="py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {service ? monthLabel(service.date) : "Deleted services"}
+                    </TableCell>
+                  </TableRow>
+                )}
+                <TableRow>
+                  <TableCell className="whitespace-nowrap">{service ? shortDate(service.date) : "—"}</TableCell>
+                  <TableCell>{service ? weekdayOf(service.date) : "—"}</TableCell>
+                  <TableCell>{service ? SERVICE_TYPE_NAMES[service.serviceType] ?? service.serviceType : "Deleted service"}</TableCell>
                   <TableCell>{record.men}</TableCell>
                   <TableCell>{record.women}</TableCell>
                   <TableCell>{record.children}</TableCell>
@@ -273,11 +279,12 @@ export function AttendanceSection({ canWrite, canApprove }: AttendanceSectionPro
                     </TableCell>
                   )}
                 </TableRow>
+                </Fragment>
               ))}
             </TableBody>
           </Table>
           <TablePagination
-            total={items.length}
+            total={rows.length}
             page={page}
             pageSize={pageSize}
             totalPages={totalPages}

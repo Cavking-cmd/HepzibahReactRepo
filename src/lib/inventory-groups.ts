@@ -13,18 +13,31 @@ export interface InventoryTotals {
   byCondition: ConditionCounts;
 }
 
+/** Records with the same name inside a sub-category, e.g. all the "Television" records. */
+export interface NameGroup extends InventoryTotals {
+  name: string;
+  items: InventoryItemDto[];
+}
+
 export interface SubCategoryGroup extends InventoryTotals {
   /** Sub-category id, or null for the "not sorted yet" buckets. */
   id: string | null;
   name: string;
+  /** Short code used in asset tags, e.g. CHR. */
+  code: string | null;
   isActive: boolean;
+  /** Every record, A–Z by name, then location, then tag. */
   items: InventoryItemDto[];
+  /** The same records grouped by name, A–Z, each with its own count. */
+  names: NameGroup[];
 }
 
 export interface CategoryGroup extends InventoryTotals {
   /** Category id, or null for items not sorted yet. */
   id: string | null;
   name: string;
+  /** Short code used in asset tags, e.g. FUR. */
+  code: string | null;
   isActive: boolean;
   subs: SubCategoryGroup[];
 }
@@ -63,8 +76,34 @@ export function totalsOf(items: InventoryItemDto[]): InventoryTotals {
   return totals;
 }
 
-const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+const compareText = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+const byName = (a: { name: string }, b: { name: string }) => compareText(a.name, b.name);
+
+/** A–Z by name, then by location, then by asset tag. */
+export function sortItems(list: InventoryItemDto[]): InventoryItemDto[] {
+  return [...list].sort(
+    (a, b) =>
+      compareText(a.itemName.trim(), b.itemName.trim()) ||
+      compareText(a.location ?? "", b.location ?? "") ||
+      compareText(a.assetTag ?? "", b.assetTag ?? ""),
+  );
+}
+
+/** Groups records that share a name (ignoring case and extra spaces), each with its own totals. */
+export function groupByName(items: InventoryItemDto[]): NameGroup[] {
+  const groups = new Map<string, InventoryItemDto[]>();
+  for (const item of sortItems(items)) {
+    const key = item.itemName.trim().replace(/\s+/g, " ").toLowerCase();
+    const list = groups.get(key) ?? [];
+    list.push(item);
+    groups.set(key, list);
+  }
+  return [...groups.values()].map((list) => ({ name: list[0].itemName.trim(), items: list, ...totalsOf(list) }));
+}
+
+function subGroup(id: string | null, name: string, code: string | null, isActive: boolean, list: InventoryItemDto[]): SubCategoryGroup {
+  return { id, name, code, isActive, items: sortItems(list), names: groupByName(list), ...totalsOf(list) };
+}
 
 /**
  * Groups inventory into category → sub-category with totals at every level, in the
@@ -73,8 +112,8 @@ const byName = (a: { name: string }, b: { name: string }) =>
  * "Not sorted yet" group, split by the category text they were typed with.
  */
 export function groupInventory(items: InventoryItemDto[], categories: InventoryCategoryDto[]): CategoryGroup[] {
-  const subIndex = new Map<string, { categoryId: string; name: string; isActive: boolean }>();
-  categories.forEach((c) => c.subCategories.forEach((s) => subIndex.set(s.id, { categoryId: c.id, name: s.name, isActive: s.isActive })));
+  const subIndex = new Set<string>();
+  categories.forEach((c) => c.subCategories.forEach((s) => subIndex.add(s.id)));
 
   const bySub = new Map<string, InventoryItemDto[]>();
   const unsorted = new Map<string, InventoryItemDto[]>();
@@ -92,21 +131,18 @@ export function groupInventory(items: InventoryItemDto[], categories: InventoryC
     }
   }
 
-  const sortItems = (list: InventoryItemDto[]) =>
-    [...list].sort((a, b) => a.itemName.localeCompare(b.itemName, undefined, { sensitivity: "base", numeric: true }));
-
   const groups: CategoryGroup[] = [];
   const orderedCategories = [...categories].sort((a, b) => a.sortOrder - b.sortOrder || byName(a, b));
 
   for (const category of orderedCategories) {
-    const group: CategoryGroup = { id: category.id, name: category.name, isActive: category.isActive, subs: [], ...emptyTotals() };
+    const group: CategoryGroup = { id: category.id, name: category.name, code: category.code ?? null, isActive: category.isActive, subs: [], ...emptyTotals() };
     const orderedSubs = [...category.subCategories].sort((a, b) => a.sortOrder - b.sortOrder || byName(a, b));
     for (const sub of orderedSubs) {
       const list = bySub.get(sub.id);
       if (!list || list.length === 0) continue;
-      const subGroup: SubCategoryGroup = { id: sub.id, name: sub.name, isActive: sub.isActive, items: sortItems(list), ...totalsOf(list) };
-      group.subs.push(subGroup);
-      merge(group, subGroup);
+      const one = subGroup(sub.id, sub.name, sub.code ?? null, sub.isActive, list);
+      group.subs.push(one);
+      merge(group, one);
     }
     if (group.subs.length > 0) {
       group.value = Math.round(group.value * 100) / 100;
@@ -115,13 +151,13 @@ export function groupInventory(items: InventoryItemDto[], categories: InventoryC
   }
 
   if (unsorted.size > 0) {
-    const group: CategoryGroup = { id: UNSORTED_ID, name: UNSORTED_LABEL, isActive: true, subs: [], ...emptyTotals() };
+    const group: CategoryGroup = { id: UNSORTED_ID, name: UNSORTED_LABEL, code: null, isActive: true, subs: [], ...emptyTotals() };
     [...unsorted.entries()]
       .sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: "base" }))
       .forEach(([name, list]) => {
-        const subGroup: SubCategoryGroup = { id: null, name, isActive: true, items: sortItems(list), ...totalsOf(list) };
-        group.subs.push(subGroup);
-        merge(group, subGroup);
+        const one = subGroup(null, name, null, true, list);
+        group.subs.push(one);
+        merge(group, one);
       });
     group.value = Math.round(group.value * 100) / 100;
     groups.push(group);
@@ -134,6 +170,6 @@ export function groupInventory(items: InventoryItemDto[], categories: InventoryC
 export function matchesSearch(item: InventoryItemDto, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [item.itemName, item.description, item.serialNumber, item.location, item.custodian, item.category, item.subCategory]
+  return [item.assetTag, item.itemName, item.description, item.serialNumber, item.location, item.custodian, item.category, item.subCategory]
     .some((field) => (field ?? "").toLowerCase().includes(q));
 }

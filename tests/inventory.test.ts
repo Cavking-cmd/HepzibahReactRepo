@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { groupInventory, matchesSearch, totalsOf, UNSORTED_LABEL } from "../src/lib/inventory-groups.ts";
+import { groupByName, groupInventory, matchesSearch, sortItems, totalsOf, UNSORTED_LABEL } from "../src/lib/inventory-groups.ts";
 
 const item = (over: Record<string, unknown>) =>
   ({
@@ -94,4 +94,37 @@ test("search matches name, serial, location and sub-category", () => {
   assert.equal(matchesSearch(chair, "ab-1"), true);
   assert.equal(matchesSearch(chair, "main"), true);
   assert.equal(matchesSearch(chair, "piano"), false);
+});
+
+test("groups same-name records inside a sub-category with their own count, A-Z", () => {
+  const groups = groupByName([
+    item({ itemName: "Television", quantity: 1, location: "Library", assetTag: "HPZ-VID-TV-002" }),
+    item({ itemName: "Projector", quantity: 2 }),
+    item({ itemName: "television ", quantity: 1, location: "Altar", assetTag: "HPZ-VID-TV-001" }),
+    item({ itemName: "Television", quantity: 3, location: "Altar", assetTag: "HPZ-VID-TV-003" }),
+  ]);
+  assert.deepEqual(groups.map((g) => [g.name, g.units, g.records]), [
+    ["Projector", 2, 1],
+    ["television", 5, 3],
+  ]);
+  // Within a name: by location, then by tag.
+  assert.deepEqual(groups[1].items.map((i: { assetTag: string }) => i.assetTag), ["HPZ-VID-TV-001", "HPZ-VID-TV-003", "HPZ-VID-TV-002"]);
+});
+
+test("sub-category groups carry their code and name groups", () => {
+  const cats = [
+    {
+      id: "c1", name: "Furniture", code: "FUR", description: null, isActive: true, sortOrder: 0,
+      subCategories: [{ id: "s-chairs", categoryId: "c1", name: "Chairs", code: "CHR", description: null, isActive: true, sortOrder: 0, itemCount: 0 }],
+    },
+  ] as never;
+  const [furniture] = groupInventory([item({ itemName: "Folding Chair" }), item({ itemName: "Auditorium Chair" })], cats);
+  assert.equal(furniture.code, "FUR");
+  assert.equal(furniture.subs[0].code, "CHR");
+  assert.deepEqual(furniture.subs[0].names.map((n) => n.name), ["Auditorium Chair", "Folding Chair"]);
+});
+
+test("search finds an item by its asset tag", () => {
+  assert.equal(matchesSearch(item({ assetTag: "HPZ-FUR-CHR-007" }), "chr-007"), true);
+  assert.equal(sortItems([item({ itemName: "b" }), item({ itemName: "A" })])[0].itemName, "A");
 });

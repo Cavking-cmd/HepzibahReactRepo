@@ -7,6 +7,7 @@ import {
   ITEM_TYPE,
   type DepartmentOptionDto,
   type ReimbursementRequestDto,
+  type UserDto,
 } from "@/lib/api";
 import {
   computeTotals,
@@ -98,8 +99,12 @@ interface FormState {
   ministerInCharge: string;
   requestDate: string;
   remarks: string;
+  /** Where the e-Transfer is sent. Filled from the member's saved address. */
+  eTransferEmail: string;
   lines: ReimbursementLine[];
 }
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function emptyForm(): FormState {
   return {
@@ -108,6 +113,7 @@ function emptyForm(): FormState {
     ministerInCharge: "",
     requestDate: todayInput(),
     remarks: "",
+    eTransferEmail: "",
     lines: [emptyLine(1)],
   };
 }
@@ -124,6 +130,25 @@ export function ReimbursementFormDialog({
   const [departments, setDepartments] = useState<DepartmentOptionDto[]>([]);
   const [departmentsLoading, setDepartmentsLoading] = useState(false);
   const [departmentError, setDepartmentError] = useState<string | null>(null);
+  const [savedETransferEmail, setSavedETransferEmail] = useState<string | null>(null);
+  const [eTransferTried, setETransferTried] = useState(false);
+
+  // The member's saved e-Transfer address, used to fill the field.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void apiRequest<UserDto>("GET", "/api/User/me").then(({ ok, body }) => {
+      if (cancelled || !ok) return;
+      const raw = (body as unknown as { data?: UserDto } | UserDto | null) ?? null;
+      const user = raw && "data" in raw && raw.data ? raw.data : (raw as UserDto | null);
+      const saved = user?.eTransferEmail?.trim() || null;
+      setSavedETransferEmail(saved);
+      if (saved) setForm((prev) => (prev.eTransferEmail ? prev : { ...prev, eTransferEmail: saved }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -154,10 +179,12 @@ export function ReimbursementFormDialog({
             ministerInCharge: editing.ministerInCharge,
             requestDate: editing.requestDate.slice(0, 10),
             remarks: editing.remarks ?? "",
+            eTransferEmail: editing.eTransferEmail ?? savedETransferEmail ?? "",
             lines: linesFromRequest(editing),
           }
-        : emptyForm(),
+        : { ...emptyForm(), eTransferEmail: savedETransferEmail ?? "" },
     );
+    setETransferTried(false);
     setNewReceipts([]);
     setSaving(null);
   }, [open, editing]);
@@ -238,7 +265,19 @@ export function ReimbursementFormDialog({
       return;
     }
 
+    const eTransferEmail = form.eTransferEmail.trim();
+    if (eTransferEmail && !EMAIL_PATTERN.test(eTransferEmail)) {
+      setETransferTried(true);
+      toast.error("Enter a valid e-Transfer email address, e.g. name@example.com.");
+      return;
+    }
+
     if (submit) {
+      if (!eTransferEmail) {
+        setETransferTried(true);
+        toast.error("Add the email address your e-Transfer should be sent to.");
+        return;
+      }
       if (existingReceipts.length + newReceipts.length === 0) {
         toast.error("Attach at least one invoice or receipt before submitting.");
         return;
@@ -255,6 +294,7 @@ export function ReimbursementFormDialog({
       ministerInCharge: form.ministerInCharge.trim(),
       requestDate: form.requestDate || todayInput(),
       remarks: form.remarks.trim() || null,
+      eTransferEmail: eTransferEmail || null,
       items,
       receipts: newReceipts.map((receipt) => ({
         fileName: receipt.fileName,
@@ -374,6 +414,28 @@ export function ReimbursementFormDialog({
                 onChange={(e) => setForm({ ...form, requestDate: e.target.value })}
                 required
               />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="eTransferEmail">Send the e-Transfer to</Label>
+              <Input
+                id="eTransferEmail"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={form.eTransferEmail}
+                onChange={(e) => setForm({ ...form, eTransferEmail: e.target.value })}
+                placeholder="name@example.com"
+                aria-invalid={
+                  eTransferTried && (!form.eTransferEmail.trim() || !EMAIL_PATTERN.test(form.eTransferEmail.trim()))
+                }
+              />
+              <p className="text-xs text-muted-foreground">
+                {savedETransferEmail
+                  ? form.eTransferEmail.trim().toLowerCase() === savedETransferEmail
+                    ? "Your saved e-Transfer email. Change it here for this request only, or in Settings for every request."
+                    : "Used for this request only. Your saved address in Settings stays the same."
+                  : "Required to submit. It will also be saved in Settings for your next requests."}
+              </p>
             </div>
           </div>
 

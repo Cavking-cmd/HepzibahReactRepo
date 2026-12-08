@@ -222,7 +222,10 @@ export interface InventoryItemDto {
   id: string;
   itemName: string;
   description: string;
+  /** Manufacturer serial number, if the item has one. */
   serialNumber: string | null;
+  /** Church asset tag from the item's group, e.g. HPZ-FUR-CHR-001. Set by the server. */
+  assetTag: string | null;
   /** Category name (or the old typed text for items not sorted yet). */
   category: string;
   categoryId: string | null;
@@ -243,6 +246,8 @@ export interface InventorySubCategoryDto {
   id: string;
   categoryId: string;
   name: string;
+  /** Short code used in asset tags, e.g. CHR. */
+  code: string | null;
   description: string | null;
   isActive: boolean;
   sortOrder: number;
@@ -253,6 +258,8 @@ export interface InventorySubCategoryDto {
 export interface InventoryCategoryDto {
   id: string;
   name: string;
+  /** Short code used in asset tags, e.g. FUR. */
+  code: string | null;
   description: string | null;
   isActive: boolean;
   sortOrder: number;
@@ -434,6 +441,8 @@ export interface UserDto {
   displayName: string | null;
   avatarBase64: string | null;
   emailVerified: boolean;
+  /** Where this member's reimbursements are sent by Interac e-Transfer. */
+  eTransferEmail?: string | null;
   userRoles: string[];
 }
 
@@ -583,6 +592,8 @@ export interface ReimbursementRequestDto {
   overBudgetJustification: string | null;
   inventoryOverride: boolean;
   inventoryOverrideReason: string | null;
+  /** Email the reimbursement is paid to by Interac e-Transfer. */
+  eTransferEmail: string | null;
   /** Physical items still waiting for the Inventory Officer. */
   pendingVerificationCount: number;
   /** Physical items the Inventory Officer rejected. */

@@ -432,6 +432,16 @@ export function ReimbursementDetailDialog({
                 <div className="grid gap-3 rounded-xl border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 2xl:grid-cols-3">
                   <Detail label="Payee" value={request.payeeName} />
                   <Detail
+                    label="Send e-Transfer to"
+                    value={
+                      request.eTransferEmail ? (
+                        <span className="break-all">{request.eTransferEmail}</span>
+                      ) : (
+                        <span className="font-normal text-muted-foreground">Not given</span>
+                      )
+                    }
+                  />
+                  <Detail
                     label="Department"
                     value={
                       <>
@@ -669,6 +679,31 @@ export function ReimbursementDetailDialog({
 
                     {action === "pay" && (
                       <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-md border bg-muted/30 p-2.5 text-sm sm:col-span-2">
+                          {request.eTransferEmail ? (
+                            <>
+                              Send the e-Transfer to <span className="break-all font-semibold">{request.eTransferEmail}</span>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="ml-1 h-7"
+                                onClick={() =>
+                                  void navigator.clipboard?.writeText(request.eTransferEmail ?? "").then(
+                                    () => toast.success("Email copied."),
+                                    () => toast.error("Could not copy the email."),
+                                  )
+                                }
+                              >
+                                Copy
+                              </Button>
+                            </>
+                          ) : (
+                            <span className="text-amber-700 dark:text-amber-300">
+                              No e-Transfer email on this request. Ask the member, or pay another way.
+                            </span>
+                          )}
+                        </div>
                         <div className="space-y-1">
                           <Label htmlFor="paymentDate">Payment date *</Label>
                           <Input id="paymentDate" type="date" max={todayInput()} value={payment.paymentDate} onChange={(e) => setPayment({ ...payment, paymentDate: e.target.value })} />

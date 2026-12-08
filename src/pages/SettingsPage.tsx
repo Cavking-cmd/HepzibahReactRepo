@@ -98,7 +98,10 @@ export default function SettingsPage() {
             </TabsList>
 
             <TabsContent value="profile" className="mt-4">
-              <ProfileTab profile={profile} onUpdated={setProfile} />
+              <div className="space-y-4">
+                <ProfileTab profile={profile} onUpdated={setProfile} />
+                <ETransferCard profile={profile} onUpdated={setProfile} />
+              </div>
             </TabsContent>
             <TabsContent value="security" className="mt-4">
               <SecurityTab profile={profile} />
@@ -198,6 +201,96 @@ function ProfileTab({
           <Button type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save changes"}
           </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Where the member's reimbursements are paid. Filled into every new reimbursement request. */
+function ETransferCard({
+  profile,
+  onUpdated,
+}: {
+  profile: UserDto | null;
+  onUpdated: (u: UserDto) => void;
+}) {
+  const saved = profile?.eTransferEmail ?? "";
+  const [value, setValue] = useState(saved);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setValue(profile?.eTransferEmail ?? "");
+  }, [profile]);
+
+  const trimmed = value.trim();
+  const invalid = trimmed.length > 0 && !EMAIL_PATTERN.test(trimmed);
+
+  async function save(next: string | null) {
+    setSaving(true);
+    const { ok, body } = await apiRequest<UserDto>("PUT", "/api/User/etransfer-email", { eTransferEmail: next });
+    setSaving(false);
+    if (ok && body?.data) {
+      onUpdated({ ...body.data, userRoles: unwrap<string>(body.data.userRoles) });
+      toast.success(body.message ?? "e-Transfer email saved.");
+    } else {
+      toast.error(body?.message ?? "Could not save your e-Transfer email.");
+    }
+  }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (invalid) return;
+    void save(trimmed || null);
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>e-Transfer email</CardTitle>
+        <CardDescription>
+          Where the church sends your reimbursements by Interac e-Transfer. It is filled in on every new reimbursement
+          request; you can still change it on a single request.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="eTransferEmail">Send my e-Transfers to</Label>
+            <Input
+              id="eTransferEmail"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={profile?.email ?? "name@example.com"}
+              aria-invalid={invalid}
+              className="max-w-sm"
+            />
+            {invalid ? (
+              <p className="text-xs text-destructive">Enter a valid email address, e.g. name@example.com.</p>
+            ) : (
+              !saved && <p className="text-xs text-muted-foreground">Not set yet. You will need it before you can submit a reimbursement.</p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={saving || invalid || trimmed.toLowerCase() === saved}>
+              {saving ? "Saving…" : "Save e-Transfer email"}
+            </Button>
+            {!saved && profile?.email && (
+              <Button type="button" variant="outline" disabled={saving} onClick={() => setValue(profile.email)}>
+                Use my sign-in email
+              </Button>
+            )}
+            {saved && (
+              <Button type="button" variant="ghost" disabled={saving} onClick={() => void save(null)}>
+                Remove
+              </Button>
+            )}
+          </div>
         </form>
       </CardContent>
     </Card>

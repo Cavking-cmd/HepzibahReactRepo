@@ -17,8 +17,8 @@ interface CategoryManagerDialogProps {
 }
 
 type Editing =
-  | { kind: "category"; id: string; name: string }
-  | { kind: "sub"; id: string; name: string; categoryId: string }
+  | { kind: "category"; id: string; name: string; code: string }
+  | { kind: "sub"; id: string; name: string; code: string; categoryId: string }
   | null;
 
 /**
@@ -68,7 +68,7 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
     return send(
       "PUT",
       `/api/InventoryCategories/${category.id}`,
-      { name: next.name, description: next.description, isActive: next.isActive, sortOrder: next.sortOrder },
+      { name: next.name, code: next.code, description: next.description, isActive: next.isActive, sortOrder: next.sortOrder },
       "Category saved.",
     );
   }
@@ -78,7 +78,15 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
     return send(
       "PUT",
       `/api/InventoryCategories/subcategories/${sub.id}`,
-      { categoryId: next.categoryId, name: next.name, description: next.description, isActive: next.isActive, sortOrder: next.sortOrder },
+      {
+        categoryId: next.categoryId,
+        name: next.name,
+        // A sub-category moved to another category gets a code that is free there.
+        code: next.categoryId === sub.categoryId ? next.code : patch.code ?? null,
+        description: next.description,
+        isActive: next.isActive,
+        sortOrder: next.sortOrder,
+      },
       "Sub-category saved.",
     );
   }
@@ -89,10 +97,14 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
     if (!name) return;
     if (editing.kind === "category") {
       const category = categories.find((c) => c.id === editing.id);
-      if (category && (await saveCategory(category, { name }))) setEditing(null);
+      if (category && (await saveCategory(category, { name, code: editing.code.trim().toUpperCase() || category.code }))) setEditing(null);
     } else {
       const sub = categories.flatMap((c) => c.subCategories).find((s) => s.id === editing.id);
-      if (sub && (await saveSub(sub, { name, categoryId: editing.categoryId }))) setEditing(null);
+      if (!sub) return;
+      const code = editing.code.trim().toUpperCase();
+      const patch: Partial<InventorySubCategoryDto> = { name, categoryId: editing.categoryId };
+      if (code && code !== sub.code) patch.code = code;
+      if (await saveSub(sub, patch)) setEditing(null);
     }
   }
 
@@ -102,8 +114,9 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
         <DialogHeader>
           <DialogTitle>Inventory categories</DialogTitle>
           <DialogDescription>
-            Group like items together, e.g. Furniture → Chairs. Switching one off hides it from the pickers; items already
-            filed there stay where they are.
+            Group like items together, e.g. Furniture → Chairs. Each has a short code that builds the asset tags
+            (Furniture FUR + Chairs CHR → HPZ-FUR-CHR-001); new ones get a code automatically and you can change it with
+            the pencil. Switching one off hides it from the pickers; items already filed there stay where they are.
           </DialogDescription>
         </DialogHeader>
 
@@ -120,6 +133,15 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
                       onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                       onKeyDown={(e) => e.key === "Enter" && void finishEdit()}
                     />
+                    <Input
+                      className="h-8 w-20 font-mono uppercase"
+                      aria-label="Tag code"
+                      title="Short code used in asset tags (2-5 letters or numbers)"
+                      maxLength={5}
+                      value={editing.code}
+                      onChange={(e) => setEditing({ ...editing, code: e.target.value.toUpperCase() })}
+                      onKeyDown={(e) => e.key === "Enter" && void finishEdit()}
+                    />
                     <Button size="icon-sm" variant="ghost" onClick={() => void finishEdit()} disabled={busy} aria-label="Save name">
                       <Check className="h-4 w-4" />
                     </Button>
@@ -130,11 +152,12 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
                 ) : (
                   <>
                     <p className="font-semibold">{category.name}</p>
+                    {category.code && <span className="font-mono text-xs text-muted-foreground">{category.code}</span>}
                     {!category.isActive && <Badge variant="outline">Off</Badge>}
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      onClick={() => setEditing({ kind: "category", id: category.id, name: category.name })}
+                      onClick={() => setEditing({ kind: "category", id: category.id, name: category.name, code: category.code ?? "" })}
                       aria-label={`Rename ${category.name}`}
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -164,6 +187,15 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
                           onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                           onKeyDown={(e) => e.key === "Enter" && void finishEdit()}
                         />
+                        <Input
+                          className="h-8 w-20 font-mono uppercase"
+                          aria-label="Tag code"
+                          title="Short code used in asset tags (2-5 letters or numbers)"
+                          maxLength={5}
+                          value={editing.code}
+                          onChange={(e) => setEditing({ ...editing, code: e.target.value.toUpperCase() })}
+                          onKeyDown={(e) => e.key === "Enter" && void finishEdit()}
+                        />
                         <select
                           aria-label="Category"
                           className={`${selectClass} h-8 max-w-[12rem]`}
@@ -186,6 +218,7 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
                     ) : (
                       <>
                         <span>{sub.name}</span>
+                        {sub.code && <span className="font-mono text-xs text-muted-foreground">{sub.code}</span>}
                         <span className="text-xs text-muted-foreground">
                           {sub.itemCount} record{sub.itemCount === 1 ? "" : "s"}
                         </span>
@@ -193,7 +226,7 @@ export function CategoryManagerDialog({ open, onOpenChange, categories, onChange
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          onClick={() => setEditing({ kind: "sub", id: sub.id, name: sub.name, categoryId: sub.categoryId })}
+                          onClick={() => setEditing({ kind: "sub", id: sub.id, name: sub.name, code: sub.code ?? "", categoryId: sub.categoryId })}
                           aria-label={`Rename ${sub.name}`}
                         >
                           <Pencil className="h-3.5 w-3.5" />

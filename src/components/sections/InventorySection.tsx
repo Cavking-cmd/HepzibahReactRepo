@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { apiList, apiRequest, ITEM_CONDITION_NAMES, type InventoryCategoryDto, type InventoryItemDto } from "@/lib/api";
 import { groupInventory, matchesSearch, totalsOf, UNSORTED_LABEL, type CategoryGroup, type SubCategoryGroup } from "@/lib/inventory-groups";
@@ -291,6 +291,7 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
       for (const sub of group.subs) {
         for (const item of sub.items) {
           rows.push([
+            item.assetTag ?? "",
             item.itemName,
             item.serialNumber ?? "",
             group.id === null ? `${item.category} (not sorted)` : group.name,
@@ -302,12 +303,12 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
             item.custodian,
           ]);
         }
-        rows.push(["", "", "", `${sub.name} total`, count(sub.units), "", "", money(sub.value), ""]);
+        rows.push(["", "", "", "", `${sub.name} total`, count(sub.units), "", "", money(sub.value), ""]);
       }
     }
     const shown = totalsOf(filtered);
     if (rows.length > 0) {
-      rows.push(["TOTAL", "", "", "", count(shown.units), "", "", money(shown.value), ""]);
+      rows.push(["TOTAL", "", "", "", "", count(shown.units), "", "", money(shown.value), ""]);
     }
 
     downloadTablePdf(`inventory-list-${new Date().toISOString().slice(0, 10)}.pdf`, {
@@ -315,10 +316,10 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
       subtitle: `Generated ${generatedOn} - ${count(shown.units)} units in ${shown.records} record${
         shown.records === 1 ? "" : "s"
       } - Total value ${money(shown.value)}${searching ? " (filtered)" : ""}`,
-      headers: ["Item", "Serial No.", "Category", "Sub-category", "Qty", "Location", "Condition", "Value/unit", "Custodian"],
+      headers: ["Asset Tag", "Item", "Serial No.", "Category", "Sub-category", "Qty", "Location", "Condition", "Value/unit", "Custodian"],
       rows,
-      widths: [130, 80, 80, 80, 35, 80, 70, 60, 95],
-      align: ["left", "left", "left", "left", "right", "left", "left", "right", "left"],
+      widths: [80, 120, 70, 70, 75, 35, 70, 60, 55, 80],
+      align: ["left", "left", "left", "left", "left", "right", "left", "left", "right", "left"],
     });
   }
 
@@ -475,6 +476,7 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
                   >
                     {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                     <span className="text-base font-semibold">{group.name}</span>
+                    {group.code && <span className="font-mono text-xs text-muted-foreground">{group.code}</span>}
                     {!group.isActive && <Badge variant="outline">Off</Badge>}
                     <span className="ml-auto text-right text-sm">
                       <span className="font-semibold tabular-nums">{count(group.units)}</span>{" "}
@@ -499,6 +501,9 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
                               <span className="flex items-center gap-2">
                                 {expanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                                 <span className="font-medium">{sub.name}</span>
+                                {group.code && sub.code && (
+                                  <span className="font-mono text-xs text-muted-foreground">HPZ-{group.code}-{sub.code}</span>
+                                )}
                                 {!sub.isActive && <Badge variant="outline">Off</Badge>}
                               </span>
                               <span className="pl-6 sm:pl-0">
@@ -531,6 +536,7 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
                                           />
                                         </TableHead>
                                       )}
+                                      <TableHead>Asset Tag</TableHead>
                                       <TableHead>Item</TableHead>
                                       <TableHead>Serial No.</TableHead>
                                       <TableHead className="text-right">Qty</TableHead>
@@ -542,54 +548,69 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
                                     </TableRow>
                                   </TableHeader>
                                   <TableBody>
-                                    {sub.items.map((item) => (
-                                      <TableRow key={item.id}>
-                                        {canWrite && (
-                                          <TableCell>
-                                            <input
-                                              type="checkbox"
-                                              aria-label={`Select ${item.itemName}`}
-                                              checked={selected.has(item.id)}
-                                              onChange={() => toggle(selected, item.id, setSelected)}
-                                            />
-                                          </TableCell>
+                                    {sub.names.map((nameGroup) => (
+                                      <Fragment key={nameGroup.name}>
+                                        {nameGroup.items.length > 1 && (
+                                          <TableRow className="bg-muted/30 hover:bg-muted/30">
+                                            <TableCell colSpan={(canWrite ? 10 : 8)} className="py-1.5 text-sm">
+                                              <span className="font-semibold">{nameGroup.name}</span>{" "}
+                                              <span className="text-muted-foreground">
+                                                ×{count(nameGroup.units)} units in {nameGroup.records} records · {money(nameGroup.value)}
+                                              </span>
+                                            </TableCell>
+                                          </TableRow>
                                         )}
-                                        <TableCell>
-                                          <p className="font-medium">{item.itemName}</p>
-                                          {item.description && <p className="text-xs text-muted-foreground">{item.description}</p>}
-                                        </TableCell>
-                                        <TableCell>{item.serialNumber || "—"}</TableCell>
-                                        <TableCell className="text-right tabular-nums">{count(item.quantity)}</TableCell>
-                                        <TableCell>{item.location}</TableCell>
-                                        <TableCell>
-                                          <Badge variant={conditionVariant(item.condition)}>
-                                            {ITEM_CONDITION_NAMES[item.condition] ?? item.condition}
-                                          </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">{money(item.value)}</TableCell>
-                                        <TableCell>{item.custodian}</TableCell>
-                                        {canWrite && (
-                                          <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1">
-                                              <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                onClick={() => openAdjust(item)}
-                                                title="Add to or take off the count"
-                                                aria-label={`Change count of ${item.itemName}`}
-                                              >
-                                                <PlusSquare className="h-3.5 w-3.5" />
-                                              </Button>
-                                              <Button variant="ghost" size="icon-sm" onClick={() => openEdit(item)} aria-label={`Edit ${item.itemName}`}>
-                                                <Pencil className="h-3.5 w-3.5" />
-                                              </Button>
-                                              <Button variant="ghost" size="icon-sm" onClick={() => setDeleteTarget(item)} aria-label={`Delete ${item.itemName}`}>
-                                                <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                                              </Button>
-                                            </div>
-                                          </TableCell>
-                                        )}
-                                      </TableRow>
+                                        {nameGroup.items.map((item) => (
+                                          <TableRow key={item.id}>
+                                            {canWrite && (
+                                              <TableCell>
+                                                <input
+                                                  type="checkbox"
+                                                  aria-label={`Select ${item.itemName}`}
+                                                  checked={selected.has(item.id)}
+                                                  onChange={() => toggle(selected, item.id, setSelected)}
+                                                />
+                                              </TableCell>
+                                            )}
+                                            <TableCell className="whitespace-nowrap font-mono text-xs">{item.assetTag || "—"}</TableCell>
+                                            <TableCell className={nameGroup.items.length > 1 ? "pl-6" : undefined}>
+                                              <p className="font-medium">{item.itemName}</p>
+                                              {item.description && <p className="text-xs text-muted-foreground">{item.description}</p>}
+                                            </TableCell>
+                                            <TableCell>{item.serialNumber || "—"}</TableCell>
+                                            <TableCell className="text-right tabular-nums">{count(item.quantity)}</TableCell>
+                                            <TableCell>{item.location}</TableCell>
+                                            <TableCell>
+                                              <Badge variant={conditionVariant(item.condition)}>
+                                                {ITEM_CONDITION_NAMES[item.condition] ?? item.condition}
+                                              </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">{money(item.value)}</TableCell>
+                                            <TableCell>{item.custodian}</TableCell>
+                                            {canWrite && (
+                                              <TableCell className="text-right">
+                                                <div className="flex justify-end gap-1">
+                                                  <Button
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    onClick={() => openAdjust(item)}
+                                                    title="Add to or take off the count"
+                                                    aria-label={`Change count of ${item.itemName}`}
+                                                  >
+                                                    <PlusSquare className="h-3.5 w-3.5" />
+                                                  </Button>
+                                                  <Button variant="ghost" size="icon-sm" onClick={() => openEdit(item)} aria-label={`Edit ${item.itemName}`}>
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                  </Button>
+                                                  <Button variant="ghost" size="icon-sm" onClick={() => setDeleteTarget(item)} aria-label={`Delete ${item.itemName}`}>
+                                                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                                                  </Button>
+                                                </div>
+                                              </TableCell>
+                                            )}
+                                          </TableRow>
+                                        ))}
+                                      </Fragment>
                                     ))}
                                   </TableBody>
                                 </Table>
@@ -618,6 +639,16 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit Item" : "New Item"}</DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              {editing?.assetTag ? (
+                <>
+                  Asset tag <span className="font-mono font-medium text-foreground">{editing.assetTag}</span>
+                  {" "}- moving it to another sub-category gives it the next tag there.
+                </>
+              ) : (
+                "An asset tag (e.g. HPZ-FUR-CHR-001) is given automatically when you save."
+              )}
+            </p>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
             <SubCategorySelect
@@ -662,7 +693,7 @@ export function InventorySection({ canWrite }: InventorySectionProps) {
               <Input id="description" required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="serialNumber">Serial Number</Label>
+              <Label htmlFor="serialNumber">Manufacturer Serial No.</Label>
               <Input
                 id="serialNumber"
                 value={form.serialNumber}

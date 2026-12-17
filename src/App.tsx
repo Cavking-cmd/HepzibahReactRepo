@@ -10,7 +10,8 @@ import VerifyEmailPage from "@/pages/VerifyEmailPage";
 import SettingsPage from "@/pages/SettingsPage";
 import AdminDashboard from "@/pages/AdminDashboard";
 import AttendanceOfficerDashboard from "@/pages/AttendanceOfficerDashboard";
-import FellowshipLeaderDashboard from "@/pages/FellowshipLeaderDashboard";
+import FellowshipOfficerDashboard from "@/pages/FellowshipOfficerDashboard";
+import FellowshipAdminDashboard from "@/pages/FellowshipAdminDashboard";
 import InventoryOfficerDashboard from "@/pages/InventoryOfficerDashboard";
 import MemberDashboard from "@/pages/MemberDashboard";
 import AccountsOfficerDashboard from "@/pages/AccountsOfficerDashboard";
@@ -53,13 +54,23 @@ export default function App() {
             }
           />
           <Route
-            path="/fellowship-leader"
+            path="/fellowship-officer"
             element={
-              <ProtectedRoute requiredRole="FellowshipLeader">
-                <FellowshipLeaderDashboard />
+              <ProtectedRoute requiredRole="FellowshipOfficer" exact>
+                <FellowshipOfficerDashboard />
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/fellowship-admin"
+            element={
+              <ProtectedRoute requiredRole="FellowshipAdmin">
+                <FellowshipAdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+          {/* The Fellowship Leader role is now Fellowship Officer. */}
+          <Route path="/fellowship-leader" element={<Navigate to="/fellowship-officer" replace />} />
           <Route
             path="/inventory-officer"
             element={

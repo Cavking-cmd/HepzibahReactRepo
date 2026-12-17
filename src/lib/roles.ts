@@ -2,9 +2,12 @@ const ROLE_PRIORITY = [
   "AccountsAdmin",
   "Admin",
   "AccountsOfficer",
+  // Fellowship roles come before Church Member: officers are usually members too, and should land
+  // on their fellowship page.
+  "FellowshipAdmin",
+  "FellowshipOfficer",
   "ChurchMember",
   "AttendanceOfficer",
-  "FellowshipLeader",
   "InventoryOfficer",
 ];
 
@@ -16,7 +19,8 @@ const ROLE_ROUTE: Record<string, string> = {
   AccountsOfficer: "/accounts-officer",
   ChurchMember: "/member",
   AttendanceOfficer: "/attendance-officer",
-  FellowshipLeader: "/fellowship-leader",
+  FellowshipAdmin: "/fellowship-admin",
+  FellowshipOfficer: "/fellowship-officer",
   InventoryOfficer: "/inventory-officer",
 };
 

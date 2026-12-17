@@ -199,13 +199,25 @@ export interface AttendanceDto {
 export interface FellowshipCenterDto {
   id: string;
   centerName: string;
+  /** House host's name. */
   leaderName: string;
+  /** Street address. */
   location: string;
+  /** Part of the city, e.g. "Chalmers (Elmwood)". */
+  area?: string | null;
+  contactPhone?: string | null;
+  description?: string | null;
+  /** Switched off: kept for history, no officer, not expected to submit. */
+  isArchived?: boolean;
+  officerUserId?: string | null;
+  officerName?: string | null;
+  officerAssignedDate?: string | null;
 }
 
 export interface FellowshipAttendanceDto {
   id: string;
   fellowshipCenterId: string;
+  centerName?: string | null;
   date: string;
   men: number;
   women: number;
@@ -216,6 +228,146 @@ export interface FellowshipAttendanceDto {
   isLocked: boolean;
   approvedByUserId: string | null;
   approvedDate: string | null;
+  recordedByUserId?: string | null;
+  recordedByName?: string | null;
+  createdDate?: string;
+}
+
+/** One page of a server-side paged list. */
+export interface PagedResult<T> {
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+  data: T[];
+}
+
+export type CenterAssignmentStatus = "Assigned" | "Unassigned" | "Archived";
+
+export interface CenterAssignmentDto {
+  centerId: string;
+  centerName: string;
+  location: string;
+  area: string | null;
+  contactPhone: string | null;
+  hostName: string;
+  isArchived: boolean;
+  officerUserId: string | null;
+  officerName: string | null;
+  officerEmail: string | null;
+  officerAssignedDate: string | null;
+  status: CenterAssignmentStatus;
+  lastSubmissionDate: string | null;
+}
+
+export interface AssignmentSummaryDto {
+  totalCenters: number;
+  assigned: number;
+  unassigned: number;
+  archived: number;
+  officers: number;
+  officersWithoutCenter: number;
+}
+
+export interface AssignmentPageDto {
+  summary: AssignmentSummaryDto;
+  page: PagedResult<CenterAssignmentDto>;
+}
+
+export interface OfficerOptionDto {
+  userId: string;
+  name: string;
+  email: string;
+}
+
+export interface OfficerHomeDto {
+  officerName: string;
+  /** Null until a Fellowship Admin links the officer to a centre. */
+  center: FellowshipCenterDto | null;
+  today: string;
+  weekStart: string;
+  weekEnd: string;
+  thisWeek: FellowshipAttendanceDto | null;
+  totalSubmissions: number;
+}
+
+export interface FellowshipSummaryDto {
+  totalCenters: number;
+  assignedCenters: number;
+  unassignedCenters: number;
+  totalOfficers: number;
+  men: number;
+  women: number;
+  children: number;
+  totalAttendance: number;
+  newConverts: number;
+  records: number;
+  averagePerMeeting: number;
+  expectedSubmissions: number;
+  receivedSubmissions: number;
+  submissionRate: number;
+}
+
+export interface WeeklyPointDto {
+  weekStart: string;
+  men: number;
+  women: number;
+  children: number;
+  total: number;
+  newConverts: number;
+  centersSubmitted: number;
+  centersExpected: number;
+}
+
+export interface MonthlyPointDto {
+  month: string;
+  total: number;
+  newConverts: number;
+}
+
+/** Complete, Missing (some weeks), None (no weeks), NotDue (no finished week yet), NotExpected (switched off). */
+export type SubmissionStatus = "Complete" | "Missing" | "None" | "NotDue" | "NotExpected";
+
+export interface CenterPerformanceDto {
+  centerId: string;
+  centerName: string;
+  area: string | null;
+  isArchived: boolean;
+  officerUserId: string | null;
+  officerName: string | null;
+  men: number;
+  women: number;
+  children: number;
+  totalAttendance: number;
+  newConverts: number;
+  records: number;
+  averagePerMeeting: number;
+  weeksExpected: number;
+  weeksSubmitted: number;
+  submissionStatus: SubmissionStatus;
+  lastSubmissionDate: string | null;
+  trendPercent: number | null;
+  isDeclining: boolean;
+}
+
+export interface FellowshipReportDto {
+  from: string;
+  to: string;
+  centerId: string | null;
+  centerName: string | null;
+  generatedAt: string;
+  summary: FellowshipSummaryDto;
+  weekly: WeeklyPointDto[];
+  monthly: MonthlyPointDto[];
+  centers: CenterPerformanceDto[];
+}
+
+export interface FellowshipExportDto {
+  report: FellowshipReportDto;
+  records: FellowshipAttendanceDto[];
+  assignments: CenterAssignmentDto[];
 }
 
 export interface InventoryItemDto {

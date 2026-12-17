@@ -5,6 +5,8 @@ import { ServicesSection } from "@/components/sections/ServicesSection";
 import { AttendanceSection } from "@/components/sections/AttendanceSection";
 import { FellowshipCentersSection } from "@/components/sections/FellowshipCentersSection";
 import { FellowshipAttendanceSection } from "@/components/sections/FellowshipAttendanceSection";
+import { FellowshipDashboard } from "@/components/sections/fellowship/FellowshipDashboard";
+import { CentreAssignmentsSection } from "@/components/sections/fellowship/CentreAssignmentsSection";
 import { InventorySection } from "@/components/sections/InventorySection";
 import { UsersSection } from "@/components/sections/UsersSection";
 import { ReimbursementSection } from "@/components/sections/ReimbursementSection";
@@ -30,6 +32,7 @@ import {
   UserRound,
   Receipt,
   FileSearch,
+  Link2,
 } from "lucide-react";
 
 const OVERVIEW: NavSection = { id: "overview", label: "Overview", icon: LayoutDashboard };
@@ -40,8 +43,10 @@ const ADMIN_SECTIONS: NavSection[] = [
   { id: "services", label: "Services", icon: Calendar },
   { id: "attendance", label: "Attendance", icon: Users },
   { id: "pastors", label: "Pastors", icon: UserRound },
-  { id: "centers", label: "Fellowship Centers", icon: Home },
+  { id: "fellowship", label: "House Fellowship", icon: BarChart3 },
+  { id: "fellowship-assignments", label: "Centre Assignments", icon: Link2 },
   { id: "fellowship-attendance", label: "Fellowship Attendance", icon: ClipboardList },
+  { id: "centers", label: "Fellowship Centres", icon: Home },
   { id: "inventory", label: "Inventory", icon: Package },
   { id: "users", label: "Users & Roles", icon: UserPlus },
 ];
@@ -102,6 +107,8 @@ export default function AdminDashboard() {
       {show("services") && <ServicesSection canWrite />}
       {show("attendance") && <AttendanceSection canWrite canApprove />}
       {show("pastors") && <PastorsSection />}
+      {show("fellowship") && <FellowshipDashboard />}
+      {show("fellowship-assignments") && <CentreAssignmentsSection />}
       {show("centers") && <FellowshipCentersSection canWrite />}
       {show("fellowship-attendance") && <FellowshipAttendanceSection canWrite canApprove />}
       {show("inventory") && <InventorySection canWrite />}

@@ -42,7 +42,7 @@ export function TablePagination({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="10">10 / page</SelectItem>
-            <SelectItem value="25">25 / page</SelectItem>
+            <SelectItem value="20">20 / page</SelectItem>
             <SelectItem value="50">50 / page</SelectItem>
           </SelectContent>
         </Select>

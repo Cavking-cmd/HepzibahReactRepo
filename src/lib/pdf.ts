@@ -22,7 +22,7 @@ const CHARACTER_REPLACEMENTS: Record<string, string> = {
   "\u2026": "...",
 };
 
-function sanitize(value: string): string {
+export function sanitize(value: string): string {
   let out = "";
   for (const ch of value) {
     const code = ch.charCodeAt(0);
@@ -40,7 +40,7 @@ function sanitize(value: string): string {
   return out.replace(/ {2,}/g, " ");
 }
 
-function escapePdf(value: string): string {
+export function escapePdf(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
@@ -56,26 +56,26 @@ function charUnits(ch: string, bold: boolean): number {
   return bold ? 556 : 500;
 }
 
-function measure(text: string, size: number, bold: boolean): number {
+export function measure(text: string, size: number, bold: boolean): number {
   let units = 0;
   for (const ch of text) units += charUnits(ch, bold);
   return (units / 1000) * size;
 }
 
-function fitText(text: string, maxWidth: number, size: number, bold: boolean): string {
+export function fitText(text: string, maxWidth: number, size: number, bold: boolean): string {
   if (measure(text, size, bold) <= maxWidth) return text;
   let end = text.length;
   while (end > 0 && measure(text.slice(0, end) + "...", size, bold) > maxWidth) end--;
   return text.slice(0, end) + "...";
 }
 
-interface PdfObject {
+export interface PdfObject {
   head: string;
   stream?: Uint8Array;
   tail?: string;
 }
 
-function assemble(objects: (PdfObject | string)[]): Uint8Array<ArrayBuffer> {
+export function assemble(objects: (PdfObject | string)[]): Uint8Array<ArrayBuffer> {
   const parts: Uint8Array[] = [];
   const offsets: number[] = [];
   let length = 0;
@@ -122,7 +122,7 @@ function assemble(objects: (PdfObject | string)[]): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-function jpegDimensions(bytes: Uint8Array): { width: number; height: number } {
+export function jpegDimensions(bytes: Uint8Array): { width: number; height: number } {
   let index = 2;
   while (index + 8 < bytes.length) {
     if (bytes[index] !== 0xff) {
@@ -156,7 +156,7 @@ function jpegDimensions(bytes: Uint8Array): { width: number; height: number } {
   return { width: 1200, height: 700 };
 }
 
-function decodeJpegDataUrl(dataUrl: string): Uint8Array {
+export function decodeJpegDataUrl(dataUrl: string): Uint8Array {
   const comma = dataUrl.indexOf(",");
   const metadata = dataUrl.slice(0, comma);
   if (!metadata.includes("image/jpeg")) {
@@ -168,7 +168,7 @@ function decodeJpegDataUrl(dataUrl: string): Uint8Array {
   return bytes;
 }
 
-function triggerPdfDownload(fileName: string, bytes: Uint8Array<ArrayBuffer>): void {
+export function triggerPdfDownload(fileName: string, bytes: Uint8Array<ArrayBuffer>): void {
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   const link = document.createElement("a");
   link.href = url;

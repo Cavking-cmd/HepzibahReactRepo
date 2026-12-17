@@ -35,7 +35,8 @@ const ROLE_LABELS: Record<string, string> = {
   AccountsOfficer: "Accounts Officer",
   ChurchMember: "Church Member",
   AttendanceOfficer: "Attendance Officer",
-  FellowshipLeader: "Fellowship Leader",
+  FellowshipAdmin: "Fellowship Admin",
+  FellowshipOfficer: "Fellowship Officer",
   InventoryOfficer: "Inventory Officer",
 };
 
@@ -63,7 +64,7 @@ function RolePicker({ selected, onPick }: { selected: string[]; onPick: (role: s
 
 const roleVariant = (role: string): "default" | "secondary" | "outline" => {
   if (role === "Admin") return "default";
-  if (role === "AttendanceOfficer" || role === "FellowshipLeader") return "secondary";
+  if (role === "AttendanceOfficer" || role === "FellowshipOfficer" || role === "FellowshipAdmin") return "secondary";
   return "outline";
 };
 
@@ -308,4 +309,4 @@ setRoles((prev) => (prev.includes(role) ? [] : [role]));
       />
     </div>
   );
-}
+}

@@ -9,6 +9,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), VitePWA({
     registerType: 'autoUpdate',
     injectRegister: 'auto',
+    // Vercel preview links sit behind a sign-in; send its cookie with the manifest request.
+    useCredentials: true,
     includeAssets: ['favicon.png', 'favicon.svg', 'church-logo.png'],
     manifest: {
       name: 'RCCG Hephzibah Parish',

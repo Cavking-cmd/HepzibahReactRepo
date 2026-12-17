@@ -1,37 +1,39 @@
 import { useState } from "react";
 import { DashboardLayout, type NavSection } from "@/components/layout/DashboardLayout";
-import { FellowshipDashboard } from "@/components/sections/fellowship/FellowshipDashboard";
-import { CentreAssignmentsSection } from "@/components/sections/fellowship/CentreAssignmentsSection";
-import { FellowshipAttendanceSection } from "@/components/sections/FellowshipAttendanceSection";
 import { FellowshipCentersSection } from "@/components/sections/FellowshipCentersSection";
-import { ReimbursementSection } from "@/components/sections/ReimbursementSection";
-import { BarChart3, ClipboardList, Home, Link2, Receipt } from "lucide-react";
+import { FellowshipAttendanceSection } from "@/components/sections/FellowshipAttendanceSection";
+import { FellowshipReports } from "@/components/sections/reports/FellowshipReports";
+import { BarChart3, ClipboardList, Home } from "lucide-react";
 
 const SECTIONS: NavSection[] = [
-  { id: "dashboard", label: "Fellowship Dashboard", icon: BarChart3 },
-  { id: "assignments", label: "Centre Assignments", icon: Link2 },
-  { id: "attendance", label: "Attendance Records", icon: ClipboardList },
-  { id: "centres", label: "Fellowship Centres", icon: Home },
-  { id: "reimbursements", label: "My Reimbursements", icon: Receipt },
+  { id: "centers", label: "Fellowship Centers", icon: Home },
+  { id: "fellowship-attendance", label: "Fellowship Attendance", icon: ClipboardList },
+  { id: "reports", label: "Reports", icon: BarChart3 },
 ];
 
-/** Fellowship Admin: oversees every House Fellowship centre, its officer and its attendance. */
+/** Fellowship Admin: the centres (and their officers), attendance and the fellowship reports. */
 export default function FellowshipAdminDashboard() {
-  const [activeSection, setActiveSection] = useState("dashboard");
+  const [activeSection, setActiveSection] = useState("centers");
 
   return (
     <DashboardLayout
-      title="House Fellowship"
+      title="Fellowship Admin"
       roleLabel="Fellowship Admin"
       sections={SECTIONS}
       activeSection={activeSection}
       onSectionChange={setActiveSection}
     >
-      {activeSection === "dashboard" && <FellowshipDashboard />}
-      {activeSection === "assignments" && <CentreAssignmentsSection />}
-      {activeSection === "attendance" && <FellowshipAttendanceSection canWrite canApprove />}
-      {activeSection === "centres" && <FellowshipCentersSection canWrite />}
-      {activeSection === "reimbursements" && <ReimbursementSection mode="member" />}
+      {activeSection === "centers" && <FellowshipCentersSection canWrite />}
+      {activeSection === "fellowship-attendance" && <FellowshipAttendanceSection canWrite canApprove />}
+      {activeSection === "reports" && (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-xl font-semibold">Reports</h2>
+            <p className="text-sm text-muted-foreground">House Fellowship attendance and performance from live records.</p>
+          </div>
+          <FellowshipReports />
+        </div>
+      )}
     </DashboardLayout>
   );
 }

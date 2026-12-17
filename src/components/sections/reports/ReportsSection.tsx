@@ -1,6 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AttendanceReports } from "@/components/sections/reports/AttendanceReports";
-import { FellowshipDashboard } from "@/components/sections/fellowship/FellowshipDashboard";
+import { FellowshipReports } from "@/components/sections/reports/FellowshipReports";
 import { InventoryReports } from "@/components/sections/reports/InventoryReports";
 
 export function ReportsSection() {
@@ -21,7 +21,7 @@ export function ReportsSection() {
           <AttendanceReports />
         </TabsContent>
         <TabsContent value="fellowship">
-          <FellowshipDashboard />
+          <FellowshipReports />
         </TabsContent>
         <TabsContent value="inventory">
           <InventoryReports />

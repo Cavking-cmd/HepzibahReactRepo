@@ -1,28 +1,20 @@
-import { useState } from "react";
 import { DashboardLayout, type NavSection } from "@/components/layout/DashboardLayout";
 import { OfficerHome } from "@/components/sections/fellowship/OfficerHome";
-import { ReimbursementSection } from "@/components/sections/ReimbursementSection";
-import { ClipboardList, Receipt } from "lucide-react";
+import { ClipboardList } from "lucide-react";
 
-const SECTIONS: NavSection[] = [
-  { id: "my-centre", label: "My Centre", icon: ClipboardList },
-  { id: "reimbursements", label: "My Reimbursements", icon: Receipt },
-];
+const SECTIONS: NavSection[] = [{ id: "attendance", label: "Record Attendance", icon: ClipboardList }];
 
-/** Fellowship Officer: their own centre and weekly attendance, nothing department-wide. */
+/** Fellowship Officer: records attendance for the one centre linked to them. Nothing else. */
 export default function FellowshipOfficerDashboard() {
-  const [activeSection, setActiveSection] = useState("my-centre");
-
   return (
     <DashboardLayout
-      title="House Fellowship"
+      title="Fellowship Officer"
       roleLabel="Fellowship Officer"
       sections={SECTIONS}
-      activeSection={activeSection}
-      onSectionChange={setActiveSection}
+      activeSection="attendance"
+      onSectionChange={() => undefined}
     >
-      {activeSection === "my-centre" && <OfficerHome />}
-      {activeSection === "reimbursements" && <ReimbursementSection mode="member" />}
+      <OfficerHome />
     </DashboardLayout>
   );
 }
